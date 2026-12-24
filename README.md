@@ -1,6 +1,24 @@
-# PrefixGuard — Android Prefix & Regex Call Blocker
+<p align="center">
+  <img src="docs/images/banner.jpg" alt="PrefixGuard — Prefix & Regex Call Blocker for Android" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/SharangC96/prefix-call-blocker/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Release%20APK%20(~2.6%20MB)-0F4C5C?style=for-the-badge&logo=android&logoColor=white" alt="Download Release APK" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-136F63?style=for-the-badge" alt="Android 10+" />
+  <img src="https://img.shields.io/badge/Network-Zero%20%7C%20100%25%20Local-2E4057?style=for-the-badge" alt="100% Local" />
+</p>
 
 A lightweight, privacy-first Android app (Android 10+ / API 29+) that blocks incoming spam calls by **number prefix** (such as India's `1600` banking series and `140` telemarketing series) or **regular expression**, while guaranteeing that **saved contacts are never blocked**.
+
+## App Preview
+
+| Rules | Rule Editor & Live Tester | Blocked Log | Statistics |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/rules.jpg" alt="Rules screen" width="210" /> | <img src="docs/images/rule-editor.jpg" alt="Rule Editor dialog with live tester" width="210" /> | <img src="docs/images/blocked-log.jpg" alt="Blocked Log screen" width="210" /> | <img src="docs/images/stats.jpg" alt="Statistics screen" width="210" /> |
+
+<sub>*Conceptual UI preview mockups showcasing PrefixGuard's Material 3 screens.*</sub>
 
 ## Key Features
 
@@ -69,7 +87,7 @@ Once set, every push to `main` (or manual run of **Build & Publish APK**) publis
 
 ## Setup on Pixel 7
 
-1. Install `app-debug.apk` on your phone.
+1. Download and install [**`PrefixGuard-release.apk`**](https://github.com/SharangC96/prefix-call-blocker/releases/download/latest/PrefixGuard-release.apk) from the latest GitHub Release.
 2. Open **PrefixGuard** and tap **Grant Call Screening Role**.
 3. Tap **Allow Contacts Access** so saved contacts are guaranteed to bypass all prefix and regex rules.
 4. Tap a quick preset (`1600 Banks` / `140 Promo`) or **Add Rule** to create a custom prefix or regex rule.
