@@ -1,0 +1,74 @@
+name: Build & Publish APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Test, Build & Release Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run unit tests and build debug APK
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Prepare APK filename
+        run: cp app/build/outputs/apk/debug/app-debug.apk PrefixGuard-debug.apk
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrefixGuard-debug-apk
+          path: PrefixGuard-debug.apk
+          if-no-files-found: error
+
+      - name: Publish tagged release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: PrefixGuard-debug.apk
+          generate_release_notes: true
+
+      - name: Update latest release APK
+        if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PrefixGuard Latest Build
+          body: |
+            Automated debug APK build from commit `${{ github.sha }}`.
+
+            **Install on Android (Pixel 7):**
+            1. Tap **PrefixGuard-debug.apk** below to download.
+            2. Open the downloaded APK and allow "Install unknown apps" if prompted.
+            3. Open **PrefixGuard**, grant **Call Screening Role**, and allow **Contacts** access so saved contacts are never blocked.
+          files: PrefixGuard-debug.apk
+          prerelease: false
+          make_latest: "true"
