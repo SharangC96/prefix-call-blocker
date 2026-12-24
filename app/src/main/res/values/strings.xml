@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">PrefixGuard</string>
+    <string name="notification_channel_blocked_name">Blocked calls</string>
+    <string name="notification_channel_blocked_desc">Optional silent notifications when a call is blocked by a rule</string>
+</resources>

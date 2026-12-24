@@ -1,0 +1,56 @@
+# PrefixGuard — Android Prefix & Regex Call Blocker
+
+A lightweight, privacy-first Android app (Android 10+ / API 29+) that blocks incoming spam calls by **number prefix** (such as India's `1600` banking series and `140` telemarketing series) or **regular expression**, while guaranteeing that **saved contacts are never blocked**.
+
+## Key Features
+
+- **Native Call Screening (`CallScreeningService`)** — Uses `ROLE_CALL_SCREENING` so it works on Pixel and other Android 10+ devices **without** replacing your default dialer.
+- **Prefix & Regex Rules** — Add simple prefixes (e.g., `1600`) or regex patterns (e.g., `^(1600|140)\d*$`) with instant syntax validation, a built-in **Test a number** preview, and a 50ms timeout guard (`TimeoutCharSequence`) to prevent ReDoS backtracking from stalling call screening.
+- **Smart Number Normalization** — Handles carrier formatting variations automatically (`1600123456`, `+91 1600 123 456`, `01600123456`, `911600123456`, `00911600123456`).
+- **Strict Saved-Contact Bypass** — Evaluation order guarantees:
+  1. Emergency / short codes → Allow
+  2. Global protection paused → Allow
+  3. Manual Allowlist (exceptions) → Allow
+  4. **Saved Contacts (`ContactsContract.PhoneLookup`) → Allow** *(runs before any prefix or regex rule; fails open on error)*
+  5. Enabled Prefix & Regex rules → Block
+- **System Overall Call Log Integration** — Reject rules respond with `disallowCall = true`, `rejectCall = true`, and `skipCallLog = false`, so blocked calls appear directly in your Pixel Phone app's Recents / call history with the **Blocked** status (no `WRITE_CALL_LOG` permission required).
+- **Blocked Log & One-Tap Allowlist** — Review every blocked call alongside the exact rule/pattern that triggered it, search/filter entries, and tap **Allow this number** to whitelist false positives.
+- **Stats Tab (Local Timezone)** —
+  - KPI cards: **Today**, **This Week**, **This Month**, and **All Time**
+  - Interactive **Day / Week / Month** bar chart (built in Jetpack Compose `Canvas`)
+  - **Grouped by Rule / Prefix / Regex** counts with timeframe filter chips, percentage share bars, and preserved history for edited/deleted rules (tap any row to open its filtered Blocked Log)
+- **Privacy-First & Zero Network** — No `INTERNET`, no `READ_CALL_LOG`, no `WRITE_CALL_LOG`. Optional `READ_CONTACTS` (for saved-contact protection) and optional `POST_NOTIFICATIONS` (for quiet block alerts).
+- **Portable JSON Backup** — Export and import rules and allowlist entries via Android's Storage Access Framework.
+
+## Requirements
+
+- Android 10 (API 29) or newer (tested for Pixel 7 / modern Android)
+- JDK 17+ / 21
+- Android SDK Platform 35
+
+## Build & Test
+
+```bash
+# Run unit tests
+./gradlew testDebugUnitTest
+
+# Build debug APK
+./gradlew assembleDebug
+```
+
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Setup on Pixel 7
+
+1. Install `app-debug.apk` on your phone.
+2. Open **PrefixGuard** and tap **Grant Call Screening Role**.
+3. Tap **Allow Contacts Access** so saved contacts are guaranteed to bypass all prefix and regex rules.
+4. Tap a quick preset (`1600 Banks` / `140 Promo`) or **Add Rule** to create a custom prefix or regex rule.
+5. Blocked calls will automatically appear in both **Pixel Phone → Recents** (status: **Blocked**) and PrefixGuard's **Blocked Log** & **Stats** tabs.
+
+## Architecture
+
+- `domain/` — Pure Kotlin business logic (`PhoneNumberNormalizer`, `SafeRegexMatcher`, `CallDecisionEngine`, `StatsCalculator`, `ContactChecker`).
+- `data/` — Local Room database (`block_rules`, `allow_entries`, `blocked_call_logs`), DataStore preferences, and `BackupSerializer`.
+- `service/` — `PrefixCallScreeningService` and optional `BlockedNotificationHelper`.
+- `ui/` — Material 3 Jetpack Compose screens (`Rules`, `Blocked Log`, `Stats`, `Settings`) with dynamic color support.
