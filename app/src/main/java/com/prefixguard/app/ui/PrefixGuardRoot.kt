@@ -2,7 +2,9 @@ package com.prefixguard.app.ui
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -78,6 +80,21 @@ fun PrefixGuardRoot(viewModel: MainViewModel) {
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         viewModel.refreshPermissions()
+        val roleManager = context.getSystemService(RoleManager::class.java)
+        val granted = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        if (!granted) {
+            coroutineScope.launch {
+                val action = snackbarHostState.showSnackbar(
+                    message = "Call Screening role not granted yet",
+                    actionLabel = "Open Settings"
+                )
+                if (action == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                    }
+                }
+            }
+        }
     }
 
     val contactsLauncher = rememberLauncherForActivityResult(
@@ -132,8 +149,28 @@ fun PrefixGuardRoot(viewModel: MainViewModel) {
     val requestCallScreeningRole: () -> Unit = {
         val roleManager = context.getSystemService(RoleManager::class.java)
         if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-            val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-            roleLauncher.launch(intent)
+            if (roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                }
+            } else {
+                runCatching {
+                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
+                    roleLauncher.launch(intent)
+                }.onFailure {
+                    coroutineScope.launch {
+                        val action = snackbarHostState.showSnackbar(
+                            message = "Could not open role prompt",
+                            actionLabel = "Open Settings"
+                        )
+                        if (action == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             coroutineScope.launch {
                 snackbarHostState.showSnackbar("Call screening role is unavailable on this device")
