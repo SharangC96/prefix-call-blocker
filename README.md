@@ -36,9 +36,36 @@ A lightweight, privacy-first Android app (Android 10+ / API 29+) that blocks inc
 
 # Build debug APK
 ./gradlew assembleDebug
+
+# Build signed release APK (R8-shrunk, ~2.6 MB)
+export KEYSTORE_FILE=/path/to/release.jks
+export KEYSTORE_PASSWORD=...
+export KEY_ALIAS=...
+export KEY_PASSWORD=...
+./gradlew assembleRelease
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+APKs are generated at:
+- Debug: `app/build/outputs/apk/debug/app-debug.apk`
+- Release: `app/build/outputs/apk/release/app-release.apk`
+
+### Signed Release APKs via GitHub Actions
+
+Generate your own keystore (keep it backed up privately — never commit it to Git):
+
+```bash
+keytool -genkeypair -v -keystore prefixguard-release.jks -alias prefixguard \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 prefixguard-release.jks
+```
+
+Add these 4 repository secrets under **GitHub → Settings → Secrets and variables → Actions**:
+- `ANDROID_KEYSTORE_BASE64` — single-line base64 output from above
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — e.g., `prefixguard`
+- `ANDROID_KEY_PASSWORD` — key password
+
+Once set, every push to `main` (or manual run of **Build & Publish APK**) publishes a signed, R8-shrunk `PrefixGuard-release.apk` to the **Releases** page.
 
 ## Setup on Pixel 7
 

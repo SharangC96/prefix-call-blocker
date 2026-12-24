@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Test, Build & Release Debug APK
+    name: Test, Build & Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -36,39 +36,100 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run unit tests and build debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - name: Check release signing secrets
+        id: signing
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Release signing secrets not configured yet"
+              echo ""
+              echo "Add these 4 repository secrets under **Settings → Secrets and variables → Actions** to publish a signed **PrefixGuard-release.apk**:"
+              echo "- \`ANDROID_KEYSTORE_BASE64\`"
+              echo "- \`ANDROID_KEYSTORE_PASSWORD\`"
+              echo "- \`ANDROID_KEY_ALIAS\`"
+              echo "- \`ANDROID_KEY_PASSWORD\`"
+              echo ""
+              echo "Until then, this workflow verifies \`assembleRelease\` (R8) and leaves an installable fallback debug APK on the \`latest\` release."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Prepare APK filename
-        run: cp app/build/outputs/apk/debug/app-debug.apk PrefixGuard-debug.apk
+      - name: Decode release keystore
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KS_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Upload APK workflow artifact
+      - name: Run unit tests and build signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk PrefixGuard-release.apk
+
+      - name: Clean up release keystore
+        if: always() && steps.signing.outputs.configured == 'true'
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload signed release APK artifact
+        if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: PrefixGuard-debug-apk
-          path: PrefixGuard-debug.apk
+          name: PrefixGuard-release-apk
+          path: PrefixGuard-release.apk
           if-no-files-found: error
 
-      - name: Publish tagged release APK
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish tagged signed release APK
+        if: steps.signing.outputs.configured == 'true' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: PrefixGuard-debug.apk
+          files: PrefixGuard-release.apk
           generate_release_notes: true
 
-      - name: Update latest release APK
-        if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
+      - name: Update latest signed release APK
+        if: steps.signing.outputs.configured == 'true' && (github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: PrefixGuard Latest Build
+          name: PrefixGuard Latest Release
           body: |
-            Automated debug APK build from commit `${{ github.sha }}`.
+            Signed, R8-shrunk **release** APK built from commit `${{ github.sha }}`.
 
             **Install on Android (Pixel 7):**
-            1. Tap **PrefixGuard-debug.apk** below to download.
+            1. Tap **PrefixGuard-release.apk** below to download (~2.6 MB).
             2. Open the downloaded APK and allow "Install unknown apps" if prompted.
             3. Open **PrefixGuard**, grant **Call Screening Role**, and allow **Contacts** access so saved contacts are never blocked.
-          files: PrefixGuard-debug.apk
+          files: PrefixGuard-release.apk
           prerelease: false
           make_latest: "true"
+
+      # Fallback when signing secrets are not yet configured:
+      # Still verify R8 release compilation and upload unsigned artifact for inspection.
+      - name: Run unit tests, verify R8 release build, and build fallback debug APK
+        if: steps.signing.outputs.configured != 'true'
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease assembleDebug --no-daemon
+          cp app/build/outputs/apk/release/app-release-unsigned.apk PrefixGuard-release-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk PrefixGuard-debug.apk
+
+      - name: Upload unsigned release & fallback debug artifacts
+        if: steps.signing.outputs.configured != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrefixGuard-apks-unsigned
+          path: |
+            PrefixGuard-release-unsigned.apk
+            PrefixGuard-debug.apk
+          if-no-files-found: error
